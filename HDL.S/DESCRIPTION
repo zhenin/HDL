@@ -12,6 +12,6 @@ License: GPL (>= 3)
 Imports: dplyr, parallel, RhpcBLASctl
 Depends: R (>= 3.1.1)
 Encoding: UTF-8
-RoxygenNote: 7.2.3
 NeedsCompilation: no
 Packaged: 2024-04-03 13:16:16 UTC; lanao
+Config/roxygen2/version: 8.1.0
