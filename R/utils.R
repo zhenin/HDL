@@ -197,6 +197,10 @@ normD <- function(
   pattern=".*chr(\\d{1,2})\\.(\\d{1,2})[_\\.].*"){
 
   method <- match.arg(norm.method)
+  if(is.atomic(D) && is.null(dim(D)) && !is.null(names(D))){
+    D <- matrix(D, ncol=1, dimnames=list(names(D), "annotation"))
+  }
+
   msg <- paste0('Annotation name(s): [', paste0(colnames(D), collapse = ', '), '].\n')
   HDL.S:::log.msg(msg, log.file)
   bim.files <- HDL.S:::list.LD.ref.files(LD.path, suffix='\\.bim',
