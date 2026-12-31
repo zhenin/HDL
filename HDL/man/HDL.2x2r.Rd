@@ -17,7 +17,8 @@ HDL.2x2r(
   eigen.cut = "automatic",
   fill.missing.N = NULL,
   lim = exp(-18),
-  verbose = FALSE
+  verbose = FALSE,
+  err.cor = NULL
 )
 }
 \arguments{
@@ -67,6 +68,12 @@ Default: \code{exp(-18)}.}
 \item{verbose}{Logical, \code{FALSE} by default. Whether to print the
 genetic covariance optimisation process on the console. Passed to
 \code{\link{HDL.rg}}.}
+
+\item{err.cor}{Correlation between the estimation errors of
+\eqn{r_G^{12}} and \eqn{r_G^{21}}, a single number in \eqn{[-1, 1]}.
+Default: \code{NULL}, which estimates it for this trait pair by paired
+block jackknife. When many trait pairs are analysed, a value shrunk
+towards the across-pair mean can be supplied instead (see Details).}
 }
 \value{
 An invisible list with the following elements:
@@ -76,11 +83,13 @@ An invisible list with the following elements:
     correlations.}
   \item{\code{asymmetry}}{A named list: \code{Delta} (point estimate),
     \code{Delta.se} (SE), \code{z} (test statistic), \code{P}
-    (two-sided p-value).}
-  \item{\code{causal.direction}}{A named list: \code{delta.within}
-    (\eqn{r_G^{22} - r_G^{11}}), \code{direction} (one of
-    \code{"X->Y"}, \code{"Y->X"}, or
-    \code{"Asymmetry not significant"}), \code{note}.}
+    (two-sided p-value), \code{err.cor} (error correlation used in
+    \code{Delta.se}), \code{err.cor.source} (\code{"jackknife"} or
+    \code{"user"}), \code{n.block} (number of LD blocks used to estimate
+    \code{err.cor}, \code{NA} if it was supplied).}
+  \item{\code{trait.order}}{A named list: \code{delta.within}
+    (\eqn{r_G^{22} - r_G^{11}}), \code{s.X} and \code{s.Y} (see Details),
+    \code{first} (\code{"X"}, \code{"Y"} or \code{NA}), \code{note}.}
   \item{\code{rg.list}}{Named list of the six raw \code{HDL.rg} result
     objects (\code{rG.11}, \code{rG.22}, \code{rG.12}, \code{rG.21},
     \code{rG.X}, \code{rG.Y}).}
@@ -88,9 +97,10 @@ An invisible list with the following elements:
 }
 \description{
 Estimates six genetic correlations from four GWAS summary statistics
-(two traits X, Y \eqn{\times} two samples) using HDL, tests for
-cross-sample asymmetry, and infers the likely causal direction between
-the two traits.
+(two traits X, Y \eqn{\times} two samples) using HDL, tests whether the
+two reciprocal cross-sample correlations differ, and orders the two
+traits by how much of their between-sample difference is shared with the
+other trait.
 }
 \details{
 The 2\eqn{\times}2r design estimates six pairwise genetic correlations
@@ -112,22 +122,37 @@ trait across the two samples and can be used to assess cohort
 heterogeneity before interpreting asymmetry.
 
 \strong{Asymmetry test.}
-The cross-sample directional asymmetry is
+The reciprocal contrast is
 \deqn{\Delta = r_G^{12} - r_G^{21}.}
 Under \eqn{H_0: \Delta = 0} the test statistic
-\deqn{z_\Delta = \Delta \,/\, \sqrt{\mathrm{se}_{12}^2 + \mathrm{se}_{21}^2}}
-follows a standard normal distribution (two-sided test). Independence of
-the two estimates is assumed, which is valid when sample 1 and sample 2
-are non-overlapping.
+\deqn{z_\Delta = \Delta \,/\, \sqrt{\mathrm{se}_{12}^2 + \mathrm{se}_{21}^2
+  - 2 \rho \, \mathrm{se}_{12} \, \mathrm{se}_{21}}}
+is compared with a standard normal distribution (two-sided test). Here
+\eqn{\rho} is the correlation between the estimation errors of the two
+correlations. It can differ from 0 even when the two samples do not
+overlap, because both estimates use the same genome-wide LD blocks. By
+default \eqn{\rho} is estimated by deleting the same LD block from both
+\code{\link{HDL.rg}} runs in turn. If it cannot be estimated, the test
+returns \code{NA}. Setting \code{err.cor = 0} treats the two estimates as
+independent.
 
-\strong{Causal direction.}
-When the asymmetry is significant, the causal direction is inferred by
-comparing the sign of \eqn{\Delta} with the sign of the within-sample
-difference \eqn{\delta_\mathrm{within} = r_G^{22} - r_G^{11}}:
-\itemize{
-  \item Same sign \eqn{\Rightarrow} X \eqn{\rightarrow} Y.
-  \item Opposite signs \eqn{\Rightarrow} Y \eqn{\rightarrow} X.
-}
+The estimate of \eqn{\rho} from a single trait pair is noisy. In a scan of
+many pairs, collect \code{asymmetry$err.cor} across pairs, shrink the
+values towards their mean, and recompute the test with the shrunk values.
+
+\strong{Trait order.}
+Write \eqn{D = r_G^{22} - r_G^{11}} for the within-sample contrast. The
+contributions of the between-sample difference of X and of Y to the four
+correlations are \eqn{s_X = (\Delta - D)/4} and
+\eqn{s_Y = -(\Delta + D)/4}. The trait with the smaller absolute
+contribution is placed first: X when \eqn{\Delta} and \eqn{D} have the
+same sign, Y when their signs differ. The order is descriptive and is
+informative only when the asymmetry is supported.
+
+The order is not a causal direction. An effect of X on Y that differs
+between samples and a shared pathway whose association with Y differs
+between samples can give the same four correlations. A causal reading
+requires independent evidence that excludes such alternatives.
 }
 \examples{
 \dontrun{
@@ -139,7 +164,7 @@ res <- HDL.2x2r(
 )
 res$estimates.df
 res$asymmetry
-res$causal.direction
+res$trait.order
 }
 }
 \references{
